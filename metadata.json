@@ -1,0 +1,6 @@
+{
+  "name": "Cordillera",
+  "description": "Widgets interactivos de pantalla de inicio con clima en vivo, hora actual en Chile, tareas pendientes, animaciones fluidas y modo oscuro automático.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": []
+}
