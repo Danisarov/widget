@@ -13,10 +13,9 @@ import {
 import type { FreeWidgetPosition, LayoutMode, WidgetId, WidgetSpan } from '../types';
 
 export const WIDGET_NAMES: Record<WidgetId, string> = {
-  clock: 'Hora en Chile',
-  weather: 'Clima en vivo',
-  tasks: 'Tareas pendientes',
-  focus: 'Enfoque',
+  clock: 'Hora',
+  weather: 'Clima',
+  tasks: 'Tareas',
 };
 
 const SPAN_CLASS: Record<WidgetSpan, string> = {

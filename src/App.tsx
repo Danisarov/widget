@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, Monitor, Moon, SlidersHorizontal, Sun, Undo2 } from 'lucide-react';
+import { LayoutGrid, LocateFixed, Monitor, Moon, SlidersHorizontal, Sun, Undo2 } from 'lucide-react';
 import { ClockWidget } from './components/ClockWidget';
 import { CustomizeDrawer } from './components/CustomizeDrawer';
-import { FocusWidget } from './components/FocusWidget';
 import { LayoutEditorBar } from './components/LayoutEditorBar';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { TasksWidget } from './components/TasksWidget';
 import { WeatherWidget } from './components/WeatherWidget';
 import { WidgetFrame } from './components/WidgetFrame';
-import { INITIAL_TASKS } from './data/chile';
-import { getGreetingForHour, getZonedTimeParts, useChileTime } from './hooks/useChileTime';
+import { CHILE_CITIES, INITIAL_TASKS } from './data/chile';
+import {
+  getBrowserTimeZone,
+  getGreetingForHour,
+  getZonedTimeParts,
+  useChileTime,
+} from './hooks/useChileTime';
 import { useTheme } from './hooks/useTheme';
 import { useWeather } from './hooks/useWeather';
 import type {
-  ChileTimeZoneId,
   DashboardPreferences,
   FreeWidgetPosition,
   LayoutDensity,
@@ -23,27 +26,26 @@ import type {
   TaskCategory,
   TaskItem,
   TaskPriority,
+  UserLocation,
   WidgetId,
   WidgetSpan,
 } from './types';
 
 const TASKS_STORAGE_KEY = 'cordillera_tasks_v1';
-const PREFS_STORAGE_KEY = 'cordillera_prefs_v1';
+const PREFS_STORAGE_KEY = 'cordillera_prefs_v2';
 
-const DEFAULT_ORDER: WidgetId[] = ['clock', 'weather', 'tasks', 'focus'];
+const DEFAULT_ORDER: WidgetId[] = ['clock', 'weather', 'tasks'];
 
 const DEFAULT_SPANS: Record<WidgetId, WidgetSpan> = {
   clock: 5,
   weather: 7,
-  tasks: 8,
-  focus: 4,
+  tasks: 12,
 };
 
 const DEFAULT_CANVAS_POSITIONS: Record<WidgetId, FreeWidgetPosition> = {
-  clock: { x: 0, y: 0, width: 464, z: 1 },
-  weather: { x: 488, y: 0, width: 720, z: 2 },
-  tasks: { x: 0, y: 464, width: 760, z: 3 },
-  focus: { x: 784, y: 464, width: 424, z: 4 },
+  clock: { x: 0, y: 0, width: 480, z: 1 },
+  weather: { x: 504, y: 0, width: 704, z: 2 },
+  tasks: { x: 0, y: 420, width: 1208, z: 3 },
 };
 
 const DEFAULT_PREFS: DashboardPreferences = {
@@ -51,7 +53,6 @@ const DEFAULT_PREFS: DashboardPreferences = {
     clock: true,
     weather: true,
     tasks: true,
-    focus: true,
   },
   widgetOrder: DEFAULT_ORDER,
   widgetSpans: DEFAULT_SPANS,
@@ -62,8 +63,8 @@ const DEFAULT_PREFS: DashboardPreferences = {
   darkStartHour: 20,
   darkEndHour: 7,
   clockFormat24: true,
-  selectedZone: 'America/Santiago',
   selectedCityId: 'santiago',
+  savedLocation: null,
 };
 
 function loadInitialTasks(): TaskItem[] {
@@ -83,24 +84,26 @@ function loadInitialPrefs(): DashboardPreferences {
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<DashboardPreferences>;
 
-    const orderSet = new Set<WidgetId>(
+    const filteredOrder = (
       Array.isArray(parsed.widgetOrder) ? parsed.widgetOrder : DEFAULT_ORDER
-    );
+    ).filter((id): id is WidgetId => DEFAULT_ORDER.includes(id));
+
+    const orderSet = new Set<WidgetId>(filteredOrder);
     for (const id of DEFAULT_ORDER) orderSet.add(id);
 
     return {
       ...DEFAULT_PREFS,
       ...parsed,
       visibleWidgets: {
-        ...DEFAULT_PREFS.visibleWidgets,
-        ...(parsed.visibleWidgets ?? {}),
+        clock: parsed.visibleWidgets?.clock ?? true,
+        weather: parsed.visibleWidgets?.weather ?? true,
+        tasks: parsed.visibleWidgets?.tasks ?? true,
       },
-      widgetOrder: Array.from(orderSet).filter((id): id is WidgetId =>
-        DEFAULT_ORDER.includes(id)
-      ),
+      widgetOrder: Array.from(orderSet),
       widgetSpans: {
-        ...DEFAULT_SPANS,
-        ...(parsed.widgetSpans ?? {}),
+        clock: parsed.widgetSpans?.clock ?? DEFAULT_SPANS.clock,
+        weather: parsed.widgetSpans?.weather ?? DEFAULT_SPANS.weather,
+        tasks: parsed.widgetSpans?.tasks ?? DEFAULT_SPANS.tasks,
       },
       canvasPositions: {
         clock: { ...DEFAULT_CANVAS_POSITIONS.clock, ...(parsed.canvasPositions?.clock ?? {}) },
@@ -109,16 +112,11 @@ function loadInitialPrefs(): DashboardPreferences {
           ...(parsed.canvasPositions?.weather ?? {}),
         },
         tasks: { ...DEFAULT_CANVAS_POSITIONS.tasks, ...(parsed.canvasPositions?.tasks ?? {}) },
-        focus: { ...DEFAULT_CANVAS_POSITIONS.focus, ...(parsed.canvasPositions?.focus ?? {}) },
       },
     };
   } catch {
     return DEFAULT_PREFS;
   }
-}
-
-function formatHour(hour: number): string {
-  return `${String(hour).padStart(2, '0')}:00`;
 }
 
 export default function App() {
@@ -132,7 +130,6 @@ export default function App() {
   const undoTimerRef = useRef<number | null>(null);
   const taskInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Measure actual monitor canvas width & desktop breakpoint for free-positioning
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
   const [canvasWidth, setCanvasWidth] = useState<number>(() =>
     typeof window !== 'undefined' ? Math.min(1440, window.innerWidth - 64) : 1200
@@ -152,9 +149,7 @@ export default function App() {
     if (el && typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver((entries) => {
         const entry = entries[0];
-        if (entry) {
-          setCanvasWidth(Math.floor(entry.contentRect.width));
-        }
+        if (entry) setCanvasWidth(Math.floor(entry.contentRect.width));
       });
       observer.observe(el);
     }
@@ -165,20 +160,51 @@ export default function App() {
     };
   }, []);
 
+  const handleLocationResolved = useCallback((loc: UserLocation) => {
+    setPreferences((prev) => ({
+      ...prev,
+      selectedCityId: 'geo',
+      savedLocation: loc,
+    }));
+  }, []);
+
+  const weather = useWeather(
+    preferences.selectedCityId,
+    preferences.savedLocation,
+    handleLocationResolved
+  );
+
+  // Active timezone: GPS location if active, otherwise browser's local timezone
+  const activeTimeZone = useMemo(() => {
+    if (preferences.selectedCityId === 'geo' && preferences.savedLocation?.timezone) {
+      return preferences.savedLocation.timezone;
+    }
+    return getBrowserTimeZone();
+  }, [preferences.selectedCityId, preferences.savedLocation]);
+
+  const activeLocationLabel = useMemo(() => {
+    if (preferences.selectedCityId === 'geo' && preferences.savedLocation) {
+      return preferences.savedLocation.cityName;
+    }
+    const tzCity = activeTimeZone.split('/').pop()?.replace(/_/g, ' ');
+    if (tzCity) return tzCity;
+    const found = CHILE_CITIES.find((c) => c.id === preferences.selectedCityId);
+    return found ? found.name : 'Hora local';
+  }, [preferences.selectedCityId, preferences.savedLocation, activeTimeZone]);
+
   const now = useChileTime();
   const { mode: themeMode, setMode: setThemeMode, isDark } = useTheme(
+    activeTimeZone,
     preferences.darkStartHour,
     preferences.darkEndHour
   );
 
-  const weather = useWeather(preferences.selectedCityId);
-
-  const santiagoParts = useMemo(
-    () => getZonedTimeParts(now, preferences.selectedZone),
-    [now, preferences.selectedZone]
+  const localParts = useMemo(
+    () => getZonedTimeParts(now, activeTimeZone),
+    [now, activeTimeZone]
   );
 
-  const greeting = getGreetingForHour(santiagoParts.hours24);
+  const greeting = getGreetingForHour(localParts.hours24);
 
   useEffect(() => {
     try {
@@ -196,7 +222,6 @@ export default function App() {
     }
   }, [preferences]);
 
-  // Keyboard shortcut: "n" focuses new task input
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'n' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -287,10 +312,6 @@ export default function App() {
 
   const handleClearCompleted = useCallback(() => {
     setTasks((prev) => prev.filter((t) => !t.completed));
-  }, []);
-
-  const handleSelectZone = useCallback((selectedZone: ChileTimeZoneId) => {
-    setPreferences((prev) => ({ ...prev, selectedZone }));
   }, []);
 
   const handleToggleFormat = useCallback(() => {
@@ -408,16 +429,16 @@ export default function App() {
         return {
           ...prev,
           layoutMode: 'grid',
-          widgetOrder: ['clock', 'weather', 'focus', 'tasks'],
-          widgetSpans: { clock: 4, weather: 4, focus: 4, tasks: 12 },
+          widgetOrder: ['clock', 'weather', 'tasks'],
+          widgetSpans: { clock: 4, weather: 4, tasks: 4 },
         };
       }
       if (preset === 'vertical') {
         return {
           ...prev,
           layoutMode: 'grid',
-          widgetOrder: ['clock', 'weather', 'tasks', 'focus'],
-          widgetSpans: { clock: 12, weather: 12, tasks: 12, focus: 12 },
+          widgetOrder: ['clock', 'weather', 'tasks'],
+          widgetSpans: { clock: 12, weather: 12, tasks: 12 },
         };
       }
       return {
@@ -432,7 +453,7 @@ export default function App() {
   const handleResetLayout = useCallback(() => {
     setPreferences((prev) => ({
       ...prev,
-      visibleWidgets: { clock: true, weather: true, tasks: true, focus: true },
+      visibleWidgets: { clock: true, weather: true, tasks: true },
       widgetOrder: DEFAULT_ORDER,
       widgetSpans: DEFAULT_SPANS,
       canvasPositions: DEFAULT_CANVAS_POSITIONS,
@@ -440,13 +461,6 @@ export default function App() {
       snapToGrid: true,
     }));
   }, []);
-
-  const topTask = useMemo(() => {
-    const priorityRank: Record<TaskPriority, number> = { alta: 0, media: 1, baja: 2 };
-    const pending = tasks.filter((t) => !t.completed);
-    if (!pending.length) return null;
-    return [...pending].sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority])[0];
-  }, [tasks]);
 
   const { visibleWidgets } = preferences;
   const visibleOrderedIds = useMemo(
@@ -457,13 +471,14 @@ export default function App() {
   const gapClass = preferences.density === 'compact' ? 'gap-4' : 'gap-5 sm:gap-6';
   const todaySun = weather.data?.daily?.[0];
   const isFreeCanvasActive = preferences.layoutMode === 'canvas' && isDesktop;
+  const isGpsActive = preferences.selectedCityId === 'geo' && Boolean(preferences.savedLocation);
 
   const freeCanvasMinHeight = useMemo(() => {
     if (!isFreeCanvasActive) return undefined;
     let maxBottom = 640;
     for (const id of visibleOrderedIds) {
       const pos = preferences.canvasPositions[id];
-      const estimatedH = id === 'tasks' ? 540 : id === 'weather' ? 490 : 450;
+      const estimatedH = id === 'tasks' ? 420 : id === 'weather' ? 440 : 380;
       maxBottom = Math.max(maxBottom, pos.y + estimatedH + (editingLayout ? 72 : 24));
     }
     return `${maxBottom}px`;
@@ -474,8 +489,11 @@ export default function App() {
       return (
         <ClockWidget
           now={now}
-          selectedZone={preferences.selectedZone}
-          onSelectZone={handleSelectZone}
+          timeZone={activeTimeZone}
+          locationLabel={activeLocationLabel}
+          isGpsActive={isGpsActive}
+          locating={weather.locating}
+          onLocate={() => weather.locateDevice(false)}
           format24={preferences.clockFormat24}
           onToggleFormat={handleToggleFormat}
           density={preferences.density}
@@ -494,30 +512,21 @@ export default function App() {
           error={weather.error}
           locating={weather.locating}
           onRefresh={weather.refresh}
-          onLocate={() => weather.locateDevice(() => handleSelectCity('geo'))}
-          density={preferences.density}
-        />
-      );
-    }
-    if (id === 'tasks') {
-      return (
-        <TasksWidget
-          tasks={tasks}
-          onAdd={handleAddTask}
-          onToggle={handleToggleTask}
-          onDelete={handleDeleteTask}
-          onUpdate={handleUpdateTask}
-          onReorder={handleReorderTask}
-          onClearCompleted={handleClearCompleted}
-          inputRef={taskInputRef}
+          onLocate={() => weather.locateDevice(false)}
           density={preferences.density}
         />
       );
     }
     return (
-      <FocusWidget
-        topTask={topTask}
-        onCompleteTopTask={handleToggleTask}
+      <TasksWidget
+        tasks={tasks}
+        onAdd={handleAddTask}
+        onToggle={handleToggleTask}
+        onDelete={handleDeleteTask}
+        onUpdate={handleUpdateTask}
+        onReorder={handleReorderTask}
+        onClearCompleted={handleClearCompleted}
+        inputRef={taskInputRef}
         density={preferences.density}
       />
     );
@@ -525,21 +534,19 @@ export default function App() {
 
   return (
     <div id="inicio" className="min-h-screen flex flex-col">
-      {/* Three-zone single-row header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/75 dark:border-slate-800/75 bg-[#F4F5F7]/85 dark:bg-[#0B0F17]/85 backdrop-blur-md transition-colors duration-400">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Wordmark */}
+      {/* Minimal translucent three-zone header */}
+      <header className="sticky top-0 z-30 glass-header transition-colors duration-400">
+        <div className="max-w-[1520px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-8">
           <a
             href="#inicio"
-            className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
+            className="text-base font-semibold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg"
           >
             Cordillera
           </a>
 
-          {/* Zone 2: Clean single-line navigation links */}
           <nav
-            aria-label="Secciones principales"
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-400"
+            aria-label="Widgets"
+            className="hidden md:flex items-center gap-7 text-xs font-medium text-slate-600 dark:text-slate-400"
           >
             {visibleWidgets.clock && (
               <a
@@ -565,114 +572,121 @@ export default function App() {
                 Tareas
               </a>
             )}
-            {visibleWidgets.focus && (
-              <a
-                href="#enfoque"
-                className="hover:text-slate-900 dark:hover:text-slate-100 transition-colors whitespace-nowrap shrink-0"
-              >
-                Enfoque
-              </a>
-            )}
           </nav>
 
-          {/* Zone 3: Single primary action */}
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="min-h-[40px] px-4 rounded-xl text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="min-h-[34px] px-3.5 rounded-full text-xs font-medium glass-subtle hover:bg-white/75 dark:hover:bg-white/10 text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Personalizar</span>
+            <span>Ajustes</span>
           </button>
         </div>
       </header>
 
       {/* Main content */}
-      <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">
-        {/* Contextual greeting + Desktop install, layout editor & automatic dark mode controls */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6 sm:mb-7">
+      <main className="flex-1 w-full max-w-[1520px] mx-auto px-5 sm:px-8 py-8 sm:py-10">
+        {/* Minimalist greeting & compact controls */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-7">
           <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 [text-wrap:balance]">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 [text-wrap:balance]">
               {greeting}
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              {santiagoParts.fullDate}
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {activeLocationLabel}
               <span aria-hidden="true"> · </span>
-              {themeMode === 'auto-chile'
-                ? `Tema ${isDark ? 'oscuro' : 'claro'} automático (${formatHour(
-                    preferences.darkStartHour
-                  )}–${formatHour(preferences.darkEndHour)})`
+              {themeMode === 'auto-local'
+                ? `Tema ${isDark ? 'oscuro' : 'claro'} automático`
                 : themeMode === 'system'
-                ? `Tema del sistema (${isDark ? 'oscuro' : 'claro'})`
+                ? `Tema del sistema`
                 : isDark
-                ? 'Modo oscuro activo'
-                : 'Modo claro activo'}
+                ? 'Modo oscuro'
+                : 'Modo claro'}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+            {!isGpsActive && weather.permissionState !== 'unsupported' && (
+              <button
+                type="button"
+                onClick={() => weather.locateDevice(false)}
+                disabled={weather.locating}
+                className="min-h-[34px] px-3 rounded-full text-xs font-medium glass-subtle hover:bg-white/75 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <LocateFixed
+                  className={`w-3.5 h-3.5 text-blue-600 dark:text-blue-400 ${
+                    weather.locating ? 'animate-spin' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Usar mi ubicación</span>
+              </button>
+            )}
+
             <PWAInstallButton variant="compact" />
 
             <button
               type="button"
               onClick={() => setEditingLayout((v) => !v)}
-              className={`min-h-[36px] px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              className={`min-h-[34px] px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 editingLayout
                   ? 'bg-blue-600 text-white hover:bg-blue-700'
-                  : 'bg-white dark:bg-[#131A26] border border-slate-200/80 dark:border-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  : 'glass-subtle hover:bg-white/75 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{editingLayout ? 'Editando pantalla' : 'Editar pantalla'}</span>
+              <span>{editingLayout ? 'Editando' : 'Editar'}</span>
             </button>
 
-            {/* Interactive theme segmented control */}
             <div
               role="group"
-              aria-label="Modo de apariencia"
-              className="inline-flex items-center gap-1 p-1 rounded-2xl bg-white dark:bg-[#131A26] border border-slate-200/80 dark:border-slate-800/80"
+              aria-label="Tema"
+              className="inline-flex items-center gap-0.5 p-0.5 rounded-full glass-subtle"
             >
               <button
                 type="button"
-                onClick={() => setThemeMode('auto-chile')}
-                className={`min-h-[30px] px-2.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                  themeMode === 'auto-chile'
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                onClick={() => setThemeMode('auto-local')}
+                aria-label="Tema automático"
+                title="Automático según tu hora local"
+                className={`min-h-[28px] px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                  themeMode === 'auto-local'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
-                <Monitor className="w-3.5 h-3.5" aria-hidden="true" />
+                <Monitor className="w-3 h-3" aria-hidden="true" />
                 <span>Auto</span>
               </button>
               <button
                 type="button"
                 onClick={() => setThemeMode('light')}
-                className={`min-h-[30px] px-2.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                aria-label="Modo claro"
+                className={`min-h-[28px] min-w-[28px] rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
                   themeMode === 'light'
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Claro</span>
               </button>
               <button
                 type="button"
                 onClick={() => setThemeMode('dark')}
-                className={`min-h-[30px] px-2.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                aria-label="Modo oscuro"
+                className={`min-h-[28px] min-w-[28px] rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
                   themeMode === 'dark'
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 <Moon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Oscuro</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Layout editor toolbar when active */}
+        {/* Layout editor toolbar */}
         {editingLayout && (
           <LayoutEditorBar
             visibleWidgets={visibleWidgets}
@@ -689,7 +703,7 @@ export default function App() {
           />
         )}
 
-        {/* Adaptive Monitor Widget Grid / Free-Position Canvas */}
+        {/* Adaptive Widget Grid / Free-Position Canvas */}
         <div
           ref={canvasContainerRef}
           style={isFreeCanvasActive ? { minHeight: freeCanvasMinHeight } : undefined}
@@ -697,7 +711,7 @@ export default function App() {
             isFreeCanvasActive
               ? `relative w-full transition-colors ${
                   editingLayout
-                    ? 'canvas-edit-grid rounded-3xl border border-dashed border-slate-300 dark:border-slate-700/80'
+                    ? 'canvas-edit-grid rounded-[1.75rem] border border-dashed border-slate-400/50 dark:border-white/20'
                     : ''
                 }`
               : `grid grid-cols-1 lg:grid-cols-12 items-stretch ${gapClass}`
@@ -735,13 +749,11 @@ export default function App() {
         </div>
       </main>
 
-      {/* Quiet minimal footer */}
-      <footer className="max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-xs text-slate-500 dark:text-slate-500 flex flex-wrap items-center justify-between gap-2">
-        <span>Cordillera · Datos climáticos de Open-Meteo</span>
-        <span>Pulsa N para agregar una tarea rápida</span>
+      <footer className="max-w-[1520px] w-full mx-auto px-5 sm:px-8 py-6 text-[11px] text-slate-500/80 dark:text-slate-500 flex flex-wrap items-center justify-between gap-2">
+        <span>Cordillera</span>
+        <span>Open-Meteo · Pulsa N para añadir tarea</span>
       </footer>
 
-      {/* Customization drawer */}
       <CustomizeDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
@@ -756,15 +768,13 @@ export default function App() {
         onEnterEditMode={() => setEditingLayout(true)}
       />
 
-      {/* Offline indicator */}
       <OfflineIndicator />
 
-      {/* Undo delete toast */}
       {undoInfo && (
         <div
           role="status"
           aria-live="polite"
-          className="animate-toast-up fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-lg flex items-center gap-3 text-xs font-medium"
+          className="animate-toast-up fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-full bg-slate-900/90 dark:bg-white/95 backdrop-blur-md text-white dark:text-slate-900 shadow-lg flex items-center gap-3 text-xs font-medium"
         >
           <span className="truncate max-w-[200px]">Tarea eliminada</span>
           <button

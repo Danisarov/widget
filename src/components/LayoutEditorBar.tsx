@@ -24,7 +24,7 @@ interface LayoutEditorBarProps {
   onDone: () => void;
 }
 
-const ALL_WIDGETS: WidgetId[] = ['clock', 'weather', 'tasks', 'focus'];
+const ALL_WIDGETS: WidgetId[] = ['clock', 'weather', 'tasks'];
 
 export function LayoutEditorBar({
   visibleWidgets,
@@ -40,7 +40,7 @@ export function LayoutEditorBar({
   const visibleCount = Object.values(visibleWidgets).filter(Boolean).length;
 
   return (
-    <div className="animate-fade-slide mb-6 rounded-3xl bg-white dark:bg-[#131A26] border border-blue-200/80 dark:border-blue-500/35 p-4 sm:p-5 shadow-sm space-y-4">
+    <div className="animate-fade-slide mb-6 rounded-[1.5rem] glass-panel p-4 sm:p-5 space-y-4">
       {/* Row 1: Mode + Monitor presets + Done */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import type { ChileTimeZoneId } from '../types';
 
 export interface ZonedTimeParts {
   hours24: number;
@@ -13,10 +12,7 @@ export interface ZonedTimeParts {
   mm: string;
   ss: string;
   offsetLabel: string;
-  zoneAbbr: string;
   fullDate: string;
-  weekday: string;
-  dayMonth: string;
   isNight: boolean;
 }
 
@@ -24,32 +20,44 @@ function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-export function getZonedTimeParts(date: Date, timeZone: ChileTimeZoneId): ZonedTimeParts {
-  const numFormatter = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  });
+export function getBrowserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
 
-  const parts = numFormatter.formatToParts(date);
-  const hourStr = parts.find((p) => p.type === 'hour')?.value ?? '00';
-  const minStr = parts.find((p) => p.type === 'minute')?.value ?? '00';
-  const secStr = parts.find((p) => p.type === 'second')?.value ?? '00';
+export function getZonedTimeParts(date: Date, timeZone: string): ZonedTimeParts {
+  const safeTz = timeZone || getBrowserTimeZone();
+  let hours24 = date.getHours();
+  let minutes = date.getMinutes();
+  let seconds = date.getSeconds();
 
-  const hours24 = parseInt(hourStr, 10) % 24;
-  const minutes = parseInt(minStr, 10);
-  const seconds = parseInt(secStr, 10);
+  try {
+    const numFormatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: safeTz,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    const parts = numFormatter.formatToParts(date);
+    hours24 = parseInt(parts.find((p) => p.type === 'hour')?.value ?? '0', 10) % 24;
+    minutes = parseInt(parts.find((p) => p.type === 'minute')?.value ?? '0', 10);
+    seconds = parseInt(parts.find((p) => p.type === 'second')?.value ?? '0', 10);
+  } catch {
+    // keep local Date fallback
+  }
+
   const milliseconds = date.getMilliseconds();
-
   const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
   const dayPeriod = hours24 < 12 ? 'a. m.' : 'p. m.';
 
-  let offsetLabel = 'UTC−3';
+  let offsetLabel = 'Local';
   try {
     const offsetFormatter = new Intl.DateTimeFormat('en-US', {
-      timeZone,
+      timeZone: safeTz,
       timeZoneName: 'shortOffset',
     });
     const tzPart = offsetFormatter
@@ -62,37 +70,22 @@ export function getZonedTimeParts(date: Date, timeZone: ChileTimeZoneId): ZonedT
     // keep fallback
   }
 
-  let zoneAbbr = 'CL';
-  if (timeZone === 'Pacific/Easter') {
-    zoneAbbr = offsetLabel.includes('−5') ? 'EASST' : 'EAST';
-  } else if (timeZone === 'America/Punta_Arenas') {
-    zoneAbbr = 'CLT';
-  } else {
-    zoneAbbr = offsetLabel.includes('−3') ? 'CLST' : 'CLT';
+  let fullDate = '';
+  try {
+    const fullDateRaw = new Intl.DateTimeFormat('es-CL', {
+      timeZone: safeTz,
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }).format(date);
+    fullDate = fullDateRaw.charAt(0).toUpperCase() + fullDateRaw.slice(1);
+  } catch {
+    fullDate = date.toLocaleDateString('es-CL', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
   }
-
-  const fullDateRaw = new Intl.DateTimeFormat('es-CL', {
-    timeZone,
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(date);
-  const fullDate = fullDateRaw.charAt(0).toUpperCase() + fullDateRaw.slice(1);
-
-  const weekdayRaw = new Intl.DateTimeFormat('es-CL', {
-    timeZone,
-    weekday: 'long',
-  }).format(date);
-  const weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1);
-
-  const dayMonth = new Intl.DateTimeFormat('es-CL', {
-    timeZone,
-    day: 'numeric',
-    month: 'long',
-  }).format(date);
-
-  const isNight = hours24 >= 20 || hours24 < 7;
 
   return {
     hours24,
@@ -106,11 +99,8 @@ export function getZonedTimeParts(date: Date, timeZone: ChileTimeZoneId): ZonedT
     mm: pad2(minutes),
     ss: pad2(seconds),
     offsetLabel,
-    zoneAbbr,
     fullDate,
-    weekday,
-    dayMonth,
-    isNight,
+    isNight: hours24 >= 20 || hours24 < 7,
   };
 }
 

@@ -3,13 +3,17 @@ import type { ThemeMode } from '../types';
 
 const STORAGE_KEY = 'cordillera_theme_mode';
 
-function getSantiagoHour(): number {
-  const formatted = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Santiago',
-    hour: '2-digit',
-    hour12: false,
-  }).format(new Date());
-  return parseInt(formatted, 10) % 24;
+function getHourInTimeZone(timeZone: string): number {
+  try {
+    const formatted = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour: '2-digit',
+      hour12: false,
+    }).format(new Date());
+    return parseInt(formatted, 10) % 24;
+  } catch {
+    return new Date().getHours();
+  }
 }
 
 function getSystemPrefersDark(): boolean {
@@ -19,6 +23,7 @@ function getSystemPrefersDark(): boolean {
 
 export function resolveIsDark(
   mode: ThemeMode,
+  timeZone: string,
   darkStartHour: number,
   darkEndHour: number
 ): boolean {
@@ -26,28 +31,29 @@ export function resolveIsDark(
   if (mode === 'light') return false;
   if (mode === 'system') return getSystemPrefersDark();
 
-  const hour = getSantiagoHour();
+  const hour = getHourInTimeZone(timeZone);
   if (darkStartHour > darkEndHour) {
     return hour >= darkStartHour || hour < darkEndHour;
   }
   return hour >= darkStartHour && hour < darkEndHour;
 }
 
-export function useTheme(darkStartHour = 20, darkEndHour = 7) {
+export function useTheme(timeZone: string, darkStartHour = 20, darkEndHour = 7) {
   const [mode, setMode] = useState<ThemeMode>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-      if (saved === 'auto-chile' || saved === 'system' || saved === 'light' || saved === 'dark') {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === 'auto-chile') return 'auto-local';
+      if (saved === 'auto-local' || saved === 'system' || saved === 'light' || saved === 'dark') {
         return saved;
       }
     } catch {
       // ignore storage errors
     }
-    return 'auto-chile';
+    return 'auto-local';
   });
 
   const [isDark, setIsDark] = useState<boolean>(() =>
-    resolveIsDark(mode, darkStartHour, darkEndHour)
+    resolveIsDark(mode, timeZone, darkStartHour, darkEndHour)
   );
 
   useEffect(() => {
@@ -58,7 +64,7 @@ export function useTheme(darkStartHour = 20, darkEndHour = 7) {
     }
 
     const applyTheme = () => {
-      const dark = resolveIsDark(mode, darkStartHour, darkEndHour);
+      const dark = resolveIsDark(mode, timeZone, darkStartHour, darkEndHour);
       setIsDark(dark);
       document.documentElement.classList.toggle('dark', dark);
     };
@@ -76,7 +82,7 @@ export function useTheme(darkStartHour = 20, darkEndHour = 7) {
       window.clearInterval(interval);
       mediaQuery?.removeEventListener?.('change', handleMedia);
     };
-  }, [mode, darkStartHour, darkEndHour]);
+  }, [mode, timeZone, darkStartHour, darkEndHour]);
 
   return { mode, setMode, isDark };
 }

@@ -28,7 +28,7 @@ export function WeatherWidget({
   density,
 }: WeatherWidgetProps) {
   const [forecastTab, setForecastTab] = useState<'hourly' | 'daily'>('hourly');
-  const padClass = density === 'compact' ? 'p-5' : 'p-6 sm:p-7';
+  const padClass = density === 'compact' ? 'p-5 sm:p-6' : 'p-7 sm:p-8';
 
   const currentMeta = data ? getWeatherMeta(data.current.weatherCode) : null;
   const todayDaily = data?.daily?.[0];
@@ -48,25 +48,29 @@ export function WeatherWidget({
     <section
       id="clima"
       aria-label="Clima actual y pronóstico"
-      className={`flex-1 widget-surface animate-widget-enter rounded-3xl bg-white dark:bg-[#131A26] border border-slate-200/80 dark:border-slate-800/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.28)] flex flex-col justify-between ${padClass}`}
+      className={`flex-1 widget-surface glass-panel animate-widget-enter rounded-[1.75rem] flex flex-col justify-between ${padClass}`}
       style={{ animationDelay: '60ms' }}
     >
-      {/* Top toolbar */}
+      {/* Clean minimalist toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
           <label htmlFor="city-select" className="sr-only">
-            Seleccionar ciudad de Chile
+            Seleccionar ciudad
           </label>
           <select
             id="city-select"
             value={selectedCityId}
             onChange={(e) => onSelectCity(e.target.value)}
-            className="min-h-[40px] pl-3 pr-8 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/90 dark:hover:bg-slate-700/80 text-slate-900 dark:text-slate-100 border-0 outline-none cursor-pointer transition-colors focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="min-h-[34px] pl-3 pr-7 rounded-full text-xs font-medium glass-subtle text-slate-800 dark:text-slate-100 outline-none cursor-pointer transition-colors hover:bg-white/70 dark:hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            {selectedCityId === 'geo' && <option value="geo">Tu ubicación actual</option>}
+            {selectedCityId === 'geo' && (
+              <option value="geo" className="bg-white dark:bg-slate-900">
+                {data?.cityName ? `${data.cityName} (GPS)` : 'Tu ubicación (GPS)'}
+              </option>
+            )}
             {CHILE_CITIES.map((city) => (
-              <option key={city.id} value={city.id}>
-                {city.name} — {city.region}
+              <option key={city.id} value={city.id} className="bg-white dark:bg-slate-900">
+                {city.name}
               </option>
             ))}
           </select>
@@ -77,9 +81,9 @@ export function WeatherWidget({
             disabled={locating}
             title="Usar mi ubicación"
             aria-label="Usar mi ubicación actual"
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/90 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-full glass-subtle text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <LocateFixed className={`w-4 h-4 ${locating ? 'animate-spin' : ''}`} />
+            <LocateFixed className={`w-3.5 h-3.5 ${locating ? 'animate-spin' : ''}`} />
           </button>
 
           <button
@@ -88,27 +92,26 @@ export function WeatherWidget({
             disabled={loading}
             title="Actualizar clima"
             aria-label="Actualizar pronóstico del clima"
-            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/90 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-full glass-subtle text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
 
-        {/* Forecast toggle */}
         <div
           role="tablist"
           aria-label="Tipo de pronóstico"
-          className="flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-900/70"
+          className="flex items-center gap-0.5 p-0.5 rounded-full glass-subtle"
         >
           <button
             type="button"
             role="tab"
             aria-selected={forecastTab === 'hourly'}
             onClick={() => setForecastTab('hourly')}
-            className={`min-h-[32px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+            className={`min-h-[28px] px-3 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
               forecastTab === 'hourly'
-                ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-slate-100 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             Por hora
@@ -118,10 +121,10 @@ export function WeatherWidget({
             role="tab"
             aria-selected={forecastTab === 'daily'}
             onClick={() => setForecastTab('daily')}
-            className={`min-h-[32px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+            className={`min-h-[28px] px-3 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
               forecastTab === 'daily'
-                ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-slate-100 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             7 días
@@ -134,12 +137,12 @@ export function WeatherWidget({
         <div className="mt-8 space-y-6 animate-pulse">
           <div className="flex items-center justify-between">
             <div className="space-y-3">
-              <div className="h-14 w-32 rounded-2xl bg-slate-200/80 dark:bg-slate-800" />
-              <div className="h-4 w-44 rounded-lg bg-slate-200/80 dark:bg-slate-800" />
+              <div className="h-14 w-28 rounded-2xl bg-slate-900/10 dark:bg-white/10" />
+              <div className="h-4 w-40 rounded-lg bg-slate-900/10 dark:bg-white/10" />
             </div>
-            <div className="w-24 h-24 rounded-full bg-slate-200/80 dark:bg-slate-800" />
+            <div className="w-20 h-20 rounded-full bg-slate-900/10 dark:bg-white/10" />
           </div>
-          <div className="h-24 w-full rounded-2xl bg-slate-100 dark:bg-slate-800/60" />
+          <div className="h-20 w-full rounded-2xl bg-slate-900/5 dark:bg-white/5" />
         </div>
       ) : error && !data ? (
         <div className="mt-8 py-8 text-center">
@@ -147,7 +150,7 @@ export function WeatherWidget({
           <button
             type="button"
             onClick={onRefresh}
-            className="mt-4 min-h-[40px] px-5 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer"
+            className="mt-4 min-h-[38px] px-5 rounded-full text-xs font-medium bg-slate-900 dark:bg-white text-white dark:text-slate-900 transition-opacity hover:opacity-90 cursor-pointer"
           >
             Reintentar
           </button>
@@ -158,20 +161,21 @@ export function WeatherWidget({
           <div className="mt-6 flex items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-baseline gap-3">
-                <span className="font-mono font-semibold tabular-nums text-5xl sm:text-6xl leading-none tracking-tight text-slate-900 dark:text-slate-50">
+                <span className="font-mono font-medium tabular-nums text-5xl sm:text-[4rem] leading-none tracking-tight text-slate-900 dark:text-slate-50">
                   {data.current.temperature}°
                 </span>
                 {todayDaily && (
-                  <span className="font-mono text-sm tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                    Máx {todayDaily.tempMax}° · Mín {todayDaily.tempMin}°
+                  <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    ↑ {todayDaily.tempMax}°  ↓ {todayDaily.tempMin}°
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-base font-medium text-slate-800 dark:text-slate-200">
+              <p className="mt-2 text-sm font-medium text-slate-800 dark:text-slate-200">
                 {currentMeta.label}
               </p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Sensación {data.current.apparentTemperature}° · {data.cityName}, {data.region}
+                Sensación {data.current.apparentTemperature}° · {data.cityName}
+                {data.region ? `, ${data.region}` : ''}
               </p>
             </div>
 
@@ -180,63 +184,63 @@ export function WeatherWidget({
             </div>
           </div>
 
-          {/* Metrics hairline strip */}
-          <div className="mt-6 grid grid-cols-3 gap-4 py-4 border-y border-slate-100 dark:border-slate-800/80">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Droplets className="w-4 h-4 text-sky-500 shrink-0" aria-hidden="true" />
+          {/* Hairline metrics row */}
+          <div className="mt-6 grid grid-cols-3 gap-4 py-3.5 border-y border-slate-900/[0.06] dark:border-white/[0.07]">
+            <div className="flex items-center gap-2 min-w-0">
+              <Droplets className="w-3.5 h-3.5 text-sky-500/90 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">Humedad</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                <div className="font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-slate-100">
                   {data.current.humidity}%
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Wind className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2 min-w-0">
+              <Wind className="w-3.5 h-3.5 text-slate-500/90 dark:text-slate-400 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">Viento</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                <div className="font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-slate-100">
                   {data.current.windSpeed} km/h
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Sun className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2 min-w-0">
+              <Sun className="w-3.5 h-3.5 text-amber-500/90 shrink-0" aria-hidden="true" />
               <div className="min-w-0">
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">Índice UV</div>
-                <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100 truncate">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">UV</div>
+                <div className="font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-slate-100 truncate">
                   {data.current.uvIndex.toFixed(0)} · {getUvLabel(data.current.uvIndex)}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Forecast views */}
+          {/* Forecast */}
           {forecastTab === 'hourly' ? (
             <div
               key="hourly"
               className="mt-5 animate-fade-slide overflow-x-auto thin-scrollbar pb-1"
             >
-              <div className="flex items-end gap-2.5 min-w-[540px]">
+              <div className="flex items-end gap-2 min-w-[500px]">
                 {data.hourly.map((point, idx) => {
                   const ratio = (point.temperature - hMin) / hSpan;
-                  const barHeight = Math.round(14 + ratio * 30);
+                  const barHeight = Math.round(10 + ratio * 28);
                   const isNow = idx === 0;
                   return (
                     <div
                       key={point.time}
                       className={`flex-1 flex flex-col items-center py-2.5 px-1 rounded-2xl transition-colors ${
                         isNow
-                          ? 'bg-blue-50/90 dark:bg-blue-500/12'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          ? 'bg-slate-900/[0.05] dark:bg-white/[0.07]'
+                          : 'hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.04]'
                       }`}
                     >
                       <span
                         className={`text-[11px] font-mono tabular-nums ${
                           isNow
-                            ? 'font-semibold text-blue-600 dark:text-blue-400'
+                            ? 'font-medium text-blue-600 dark:text-blue-400'
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
@@ -245,23 +249,18 @@ export function WeatherWidget({
                       <div className="my-2">
                         <WeatherArtwork code={point.weatherCode} isDay={point.isDay} size="sm" />
                       </div>
-                      <div className="h-12 flex items-end justify-center">
+                      <div className="h-10 flex items-end justify-center">
                         <div
-                          className={`w-2 rounded-full transition-all duration-500 ${
+                          className={`w-1.5 rounded-full transition-all duration-500 ${
                             isNow
-                              ? 'bg-blue-600 dark:bg-blue-400'
-                              : 'bg-slate-200 dark:bg-slate-700'
+                              ? 'bg-blue-600/85 dark:bg-blue-400/85'
+                              : 'bg-slate-900/15 dark:bg-white/20'
                           }`}
                           style={{ height: `${barHeight}px` }}
                         />
                       </div>
-                      <span className="mt-1.5 font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                      <span className="mt-1.5 font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-slate-100">
                         {point.temperature}°
-                      </span>
-                      <span className="mt-0.5 font-mono text-[10px] tabular-nums text-sky-600 dark:text-sky-400 h-3.5">
-                        {point.precipitationProbability >= 15
-                          ? `${point.precipitationProbability}%`
-                          : ''}
                       </span>
                     </div>
                   );
@@ -269,29 +268,32 @@ export function WeatherWidget({
               </div>
             </div>
           ) : (
-            <div key="daily" className="mt-4 animate-fade-slide divide-y divide-slate-100 dark:divide-slate-800/70">
+            <div
+              key="daily"
+              className="mt-3 animate-fade-slide divide-y divide-slate-900/[0.05] dark:divide-white/[0.06]"
+            >
               {data.daily.map((day) => {
                 const leftPct = ((day.tempMin - wMin) / wSpan) * 100;
                 const widthPct = Math.max(8, ((day.tempMax - day.tempMin) / wSpan) * 100);
                 return (
                   <div
                     key={day.date}
-                    className="grid grid-cols-[68px_36px_42px_1fr_36px] sm:grid-cols-[76px_36px_48px_1fr_42px] items-center gap-2.5 py-2.5 text-sm"
+                    className="grid grid-cols-[64px_34px_38px_1fr_34px] items-center gap-2.5 py-2.5 text-sm"
                   >
-                    <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
                       {day.dayLabel}
                     </span>
                     <div className="flex items-center justify-center">
                       <WeatherArtwork code={day.weatherCode} isDay={true} size="sm" />
                     </div>
-                    <span className="font-mono text-xs tabular-nums text-sky-600 dark:text-sky-400 text-right">
-                      {day.precipitationProbability >= 15 ? `${day.precipitationProbability}%` : '—'}
+                    <span className="font-mono text-[11px] tabular-nums text-sky-600 dark:text-sky-400 text-right">
+                      {day.precipitationProbability >= 15 ? `${day.precipitationProbability}%` : ''}
                     </span>
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 w-7 text-right shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400 w-7 text-right shrink-0">
                         {day.tempMin}°
                       </span>
-                      <div className="relative flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div className="relative flex-1 h-1 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
                         <div
                           className="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-sky-400 via-amber-400 to-orange-500"
                           style={{
@@ -301,7 +303,7 @@ export function WeatherWidget({
                         />
                       </div>
                     </div>
-                    <span className="font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100 text-right">
+                    <span className="font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-slate-100 text-right">
                       {day.tempMax}°
                     </span>
                   </div>
@@ -311,8 +313,8 @@ export function WeatherWidget({
           )}
 
           {error && (
-            <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">
-              Mostrando último pronóstico guardado. {error}
+            <p className="mt-3 text-[11px] text-amber-600 dark:text-amber-400">
+              {error}
             </p>
           )}
         </div>

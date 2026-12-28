@@ -45,7 +45,7 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
         <button
           type="button"
           onClick={handleClick}
-          className="min-h-[36px] px-3 rounded-xl text-xs font-medium bg-white dark:bg-[#131A26] border border-slate-200/80 dark:border-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="min-h-[34px] px-3 rounded-full text-xs font-medium glass-subtle text-slate-700 dark:text-slate-200 hover:bg-white/75 dark:hover:bg-white/10 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           <Download className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
           <span>Instalar</span>

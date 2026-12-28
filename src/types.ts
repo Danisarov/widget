@@ -1,16 +1,14 @@
-export type ThemeMode = 'auto-chile' | 'system' | 'light' | 'dark';
+export type ThemeMode = 'auto-local' | 'system' | 'light' | 'dark';
 
-export type ChileTimeZoneId =
-  | 'America/Santiago'
-  | 'America/Punta_Arenas'
-  | 'Pacific/Easter';
-
-export interface ChileTimeZone {
-  id: ChileTimeZoneId;
-  label: string;
-  shortLabel: string;
+export interface UserLocation {
+  id: string;
+  cityName: string;
   region: string;
-  fallbackOffset: string;
+  country?: string;
+  lat: number;
+  lon: number;
+  timezone: string;
+  source: 'gps' | 'preset' | 'browser';
 }
 
 export interface ChileCity {
@@ -19,7 +17,7 @@ export interface ChileCity {
   region: string;
   lat: number;
   lon: number;
-  timezone: ChileTimeZoneId;
+  timezone: string;
 }
 
 export type WeatherCategory =
@@ -87,7 +85,7 @@ export interface TaskItem {
   createdAt: number;
 }
 
-export type WidgetId = 'clock' | 'weather' | 'tasks' | 'focus';
+export type WidgetId = 'clock' | 'weather' | 'tasks';
 
 export type LayoutDensity = 'comfortable' | 'compact';
 
@@ -98,13 +96,9 @@ export type WidgetSpan = 4 | 5 | 6 | 7 | 8 | 12;
 export type MonitorPreset = 'laptop' | 'widescreen' | 'vertical';
 
 export interface FreeWidgetPosition {
-  /** Normalized horizontal offset in px from left edge of canvas */
   x: number;
-  /** Vertical offset in px from top edge of canvas */
   y: number;
-  /** Width in px on desktop canvas */
   width: number;
-  /** Stacking order */
   z: number;
 }
 
@@ -119,6 +113,6 @@ export interface DashboardPreferences {
   darkStartHour: number;
   darkEndHour: number;
   clockFormat24: boolean;
-  selectedZone: ChileTimeZoneId;
   selectedCityId: string;
+  savedLocation: UserLocation | null;
 }

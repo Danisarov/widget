@@ -1,28 +1,4 @@
-import type { ChileCity, ChileTimeZone, TaskItem, WeatherCategory } from '../types';
-
-export const CHILE_TIMEZONES: ChileTimeZone[] = [
-  {
-    id: 'America/Santiago',
-    label: 'Chile Continental',
-    shortLabel: 'Continental',
-    region: 'Arica a Aysén',
-    fallbackOffset: 'UTC−3',
-  },
-  {
-    id: 'America/Punta_Arenas',
-    label: 'Magallanes',
-    shortLabel: 'Magallanes',
-    region: 'Punta Arenas y Antártica',
-    fallbackOffset: 'UTC−3',
-  },
-  {
-    id: 'Pacific/Easter',
-    label: 'Rapa Nui',
-    shortLabel: 'Rapa Nui',
-    region: 'Isla de Pascua',
-    fallbackOffset: 'UTC−5',
-  },
-];
+import type { ChileCity, TaskItem, WeatherCategory } from '../types';
 
 export const CHILE_CITIES: ChileCity[] = [
   {
@@ -140,38 +116,28 @@ export function getUvLabel(uv: number): string {
 export const INITIAL_TASKS: TaskItem[] = [
   {
     id: 'starter-1',
-    title: 'Revisar pendientes y correos de la mañana',
+    title: 'Revisar pendientes de la mañana',
     completed: false,
     priority: 'alta',
     category: 'trabajo',
-    dueLabel: 'Hoy 10:00',
+    dueLabel: '10:00',
     createdAt: Date.now() - 1000 * 60 * 60 * 3,
   },
   {
     id: 'starter-2',
-    title: 'Comprar pan y fruta para la semana',
+    title: 'Comprar fruta y café',
     completed: false,
     priority: 'media',
     category: 'hogar',
-    dueLabel: 'Hoy tarde',
+    dueLabel: 'Tarde',
     createdAt: Date.now() - 1000 * 60 * 60 * 2,
   },
   {
     id: 'starter-3',
-    title: 'Salir a caminar 30 minutos antes del atardecer',
+    title: 'Salir a caminar 30 minutos',
     completed: false,
     priority: 'baja',
     category: 'personal',
-    dueLabel: '19:00',
     createdAt: Date.now() - 1000 * 60 * 60,
-  },
-  {
-    id: 'starter-4',
-    title: 'Confirmar reunión semanal del equipo',
-    completed: true,
-    priority: 'media',
-    category: 'trabajo',
-    dueLabel: 'Hecha',
-    createdAt: Date.now() - 1000 * 60 * 60 * 5,
   },
 ];
